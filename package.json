@@ -105,8 +105,6 @@
     "vue3-pixi": "1.0.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
-<<<<<<< HEAD
-=======
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -118,6 +116,5 @@
       "unrs-resolver",
       "vue-demi"
     ]
->>>>>>> e597dbe117d70b26fa3e14543f67f06e28a2e0d2
   }
 }
