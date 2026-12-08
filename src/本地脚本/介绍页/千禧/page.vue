@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// import { createCDN, fetchGitHub, getAvailableHost, resetCDNContext } from '@util/cdn';
-// import AvatarSwitcher from '../AvatarSwitcher.vue';
+import { createCDN, fetchGitHub, getAvailableHost, resetCDNContext } from '@util/cdn';
+import AvatarSwitcher from '../AvatarSwitcher.vue';
 import InfoSwipe from '../InfoSwipe.vue';
 import StartsBrowser from '../StartsBrowser.vue';
 import { vTooltip } from '../tooltip';
@@ -10,22 +10,28 @@ import { starts } from '../starts';
 import { format, splitPages } from '../util';
 import about1 from './about.md';
 
-// const cdn = createCDN({ fetchGitHub, getAvailableHost, resetCDNContext });
-
+const cdn = createCDN({ fetchGitHub, getAvailableHost, resetCDNContext });
+// const localBase = 'http://127.0.0.1:8765';
+// const localCdn = {
+//   getAvailableHost: async () => localBase,
+//   resetCDNContext: () => {},
+//   fetchGitHub: async (_repo: string, path: string) =>
+//     fetch(`${localBase}/${path.replace(/^\/+/, '')}`, { cache: 'no-store' }),
+// } as any;
 useParentTheme([withTypography(), withCodeFont()]);
 </script>
 
 <template>
   <main>
     <p>作者@Kernschmelze。拥有着CEO、擦边主播、超强多模态零幻觉AGI的三重身份……千禧今天又要变成些什么呢？</p>
-    <p>“根本就没有这样的T-1000！”</p>
+    <p>“根本就没有这样的主播！”</p>
 
     <StartsBrowser path="Millennium.Start" />
-    <!-- <AvatarSwitcher
+    <AvatarSwitcher
       path="Millennium.Avatar"
       :cdn="cdn"
       :manifest="{ repo: 'JesterRomut/tavern-resources', path: 'character/Millennium/avatar/index.json' }"
-    ></AvatarSwitcher> -->
+    ></AvatarSwitcher>
     <InfoSwipe :pages="splitPages(format(about1, { max_swipes: starts.length + 1 }))"></InfoSwipe>
     <footer>
       <h1>Millennium</h1>
