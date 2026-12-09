@@ -30,6 +30,14 @@ export type CharacterTargets = {
   regexes: TargetOption[];
 };
 
+function createId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 const DB_NAME = 'tavern_char_script_syncer';
 const STORE_NAME = 'handles';
 
@@ -46,10 +54,7 @@ function openHandleDb(): Promise<IDBDatabase> {
   });
 }
 
-async function runHandleTx<T>(
-  mode: IDBTransactionMode,
-  action: (store: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
+async function runHandleTx<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openHandleDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, mode);
@@ -174,7 +179,7 @@ export const useSyncerStore = defineStore('char-script-syncer', () => {
   function addMapping(charId: string): SyncMapping {
     addCharacter(charId);
     const item: SyncMapping = {
-      id: crypto.randomUUID(),
+      id: createId(),
       charId,
       targetType: 'script',
       targetId: '',
@@ -194,7 +199,7 @@ export const useSyncerStore = defineStore('char-script-syncer', () => {
     for (const src of sourceItems) {
       const pool = src.targetType === 'script' ? targets.scripts : targets.regexes;
       const matched = pool.find(t => t.id === src.targetId) ?? pool.find(t => t.name === src.targetName);
-      const newId = crypto.randomUUID();
+      const newId = createId();
       const handle = await runHandleTx<FileSystemFileHandle | undefined>('readonly', store => store.get(src.id));
       if (handle) {
         await runHandleTx('readwrite', store => store.put(handle, newId));
@@ -227,9 +232,7 @@ export const useSyncerStore = defineStore('char-script-syncer', () => {
   }
 
   async function syncMappings(targetIds?: string[]): Promise<{ success: number; failed: string[] }> {
-    const targets = targetIds
-      ? state.value.mappings.filter(m => targetIds.includes(m.id))
-      : state.value.mappings;
+    const targets = targetIds ? state.value.mappings.filter(m => targetIds.includes(m.id)) : state.value.mappings;
 
     const grouped = _.groupBy(targets, 'charId');
     let success = 0;
