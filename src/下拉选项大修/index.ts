@@ -7,6 +7,7 @@ import {
   EVENT_NAMESPACE,
   injectGlobalStyles,
   isConvertMultiToSelect2Enabled,
+  isSelectAllowed,
   isTakeOverSelect2Enabled,
   SCROLL_NAMESPACE,
   SEARCH_THRESHOLD,
@@ -31,11 +32,17 @@ export const getTargetDoc = (): Document => {
 // 匹配所有 Select2 的底层原生 select 元素
 const SELECT2_SELECTOR = 'select';
 
-const revertAutoMultiSelects = (root: Document | HTMLElement = getTargetDoc()) => {
+const shouldTakeOverSelect = ($select: JQuery<HTMLElement>): boolean => {
+  const el = $select[0];
+  return Boolean(el && isSelectAllowed(el));
+};
+
+const revertAutoMultiSelects = (root: Document | HTMLElement = getTargetDoc(), onlyDisallowed = false) => {
   $(root)
     .find('select[data-auto-select2]')
     .each((_, el) => {
       const $el = $(el);
+      if (onlyDisallowed && shouldTakeOverSelect($el)) return;
       if ($el.data('select2')) {
         ($el as any).select2('destroy');
       }
@@ -159,6 +166,7 @@ const openDropdown = ($select: JQuery<HTMLElement>, $anchorInput?: JQuery<HTMLEl
 
 const isConvertibleMultiSelect = ($select: JQuery<HTMLElement>): boolean => {
   if (!isConvertMultiToSelect2Enabled()) return false;
+  if (!shouldTakeOverSelect($select)) return false;
   if ($select.hasClass('select2-hidden-accessible') || Boolean($select.data('select2'))) return false;
   if (typeof ($select as any).select2 !== 'function') return false;
 
@@ -202,7 +210,7 @@ const handleSelectTrigger = (e: JQuery.TriggeredEvent) => {
   const target = e.currentTarget as HTMLElement;
   const $select = $(target);
 
-  if ($select.is(':disabled') || Boolean($select.prop('disabled'))) {
+  if (!shouldTakeOverSelect($select) || $select.is(':disabled') || Boolean($select.prop('disabled'))) {
     return;
   }
 
@@ -245,8 +253,8 @@ const init = () => {
   // 1. 全面接管所有 Select2 下拉框（包括单选、多选及第三方插件/预设转换的 Select2）
   let isUnselecting = false;
   let isClickingChoice = false;
-  $(targetDoc).on(`select2:unselect.${EVENT_NAMESPACE}`, SELECT2_SELECTOR, () => {
-    if (!isTakeOverSelect2Enabled()) {
+  $(targetDoc).on(`select2:unselect.${EVENT_NAMESPACE}`, SELECT2_SELECTOR, function () {
+    if (!isTakeOverSelect2Enabled() || !shouldTakeOverSelect($(this))) {
       return;
     }
     isUnselecting = true;
@@ -256,10 +264,10 @@ const init = () => {
   });
 
   $(targetDoc).on(`select2:opening.${EVENT_NAMESPACE}`, SELECT2_SELECTOR, function (e) {
-    if (!isTakeOverSelect2Enabled()) {
+    const $select = $(this);
+    if (!isTakeOverSelect2Enabled() || !shouldTakeOverSelect($select)) {
       return;
     }
-    const $select = $(this);
     if ($select.is(':disabled') || Boolean($select.prop('disabled'))) {
       return;
     }
@@ -297,6 +305,16 @@ const init = () => {
     if (!isTakeOverSelect2Enabled()) {
       return;
     }
+    const $container = $(this);
+    const $select = $container.prev('select');
+    if (
+      !$select.length ||
+      !shouldTakeOverSelect($select) ||
+      $select.is(':disabled') ||
+      Boolean($select.prop('disabled'))
+    ) {
+      return;
+    }
     if ($(e.target).closest('.select2-selection__choice__remove').length) {
       return;
     }
@@ -307,12 +325,6 @@ const init = () => {
       setTimeout(() => {
         isClickingChoice = false;
       }, 200);
-      return;
-    }
-
-    const $container = $(this);
-    const $select = $container.prev('select');
-    if (!$select.length || $select.is(':disabled') || Boolean($select.prop('disabled'))) {
       return;
     }
 
@@ -338,6 +350,7 @@ const init = () => {
 
   $(targetDoc).on(`mousedown.${EVENT_NAMESPACE} click.${EVENT_NAMESPACE}`, 'select', function (e) {
     const $select = $(this);
+    if (!shouldTakeOverSelect($select)) return;
     if (!$select.hasClass('select2-hidden-accessible') && !$select.data('select2')) {
       e.preventDefault();
       e.stopPropagation();
@@ -348,6 +361,7 @@ const init = () => {
   $(targetDoc).on(`keydown.${EVENT_NAMESPACE}`, 'select', function (e) {
     if (e.key === ' ' || e.key === 'Enter') {
       const $select = $(this);
+      if (!shouldTakeOverSelect($select)) return;
       if ($select.hasClass('select2-hidden-accessible') || Boolean($select.data('select2'))) {
         return;
       }
@@ -456,6 +470,20 @@ const init = () => {
       if (!enabled) {
         revertAutoMultiSelects(targetDoc);
       } else {
+        scanAndEnhance(targetDoc);
+      }
+    },
+  );
+
+  watch(
+    [() => store.settings.filterMode, () => store.settings.blacklist, () => store.settings.whitelist],
+    () => {
+      const $activeSelect = $(targetDoc).find(`select[${ACTIVE_ATTR}]`);
+      if ($activeSelect.length && !shouldTakeOverSelect($activeSelect)) {
+        closeDropdown();
+      }
+      revertAutoMultiSelects(targetDoc, true);
+      if (store.settings.convertMultiToSelect2) {
         scanAndEnhance(targetDoc);
       }
     },

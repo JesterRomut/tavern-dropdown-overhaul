@@ -148,8 +148,22 @@ export const Config = z
     style: z.string().default(DEFAULT_STYLE),
     overrideSelect2: z.boolean().default(true),
     convertMultiToSelect2: z.boolean().default(true),
+    filterMode: z.enum(['blacklist', 'whitelist']).default('blacklist'),
+    blacklist: z.string().default('select:has(+ .luker-action-select2)'),
+    whitelist: z.string().default(''),
   })
   .prefault({});
+
+export const SettingsImportSchema = Config.unwrap()
+  .pick({
+    overrideSelect2: true,
+    convertMultiToSelect2: true,
+    filterMode: true,
+    blacklist: true,
+    whitelist: true,
+  })
+  .partial()
+  .refine(data => Object.values(data).some(v => v !== undefined), '设置 JSON 中未包含有效配置字段');
 
 export const normalizeStyle = (s?: string): string => {
   return (s ?? '').replace(/\r\n/g, '\n').trim();
@@ -206,7 +220,7 @@ export const useConfigStore = defineStore('settings', () => {
     () => settings.value,
     val => {
       insertOrAssignVariables(klona(val), { type: 'script', script_id: getScriptId() });
-      injectGlobalStyles();
+      injectGlobalStyles(val.style);
     },
     { deep: true, immediate: true },
   );
@@ -214,38 +228,72 @@ export const useConfigStore = defineStore('settings', () => {
   return { settings };
 });
 
-export const isTakeOverSelect2Enabled = (): boolean => {
+const getCurrentConfig = () => {
   if (getActivePinia()) {
-    return useConfigStore()?.settings?.overrideSelect2;
+    const store = useConfigStore();
+    if (store?.settings) {
+      return store.settings;
+    }
   }
   try {
-    const vars = getVariables({ type: 'script', script_id: getScriptId() });
-    return Config.parse(vars).overrideSelect2;
+    return Config.parse(getVariables({ type: 'script', script_id: getScriptId() }));
   } catch {
-    return true;
+    return Config.parse({});
   }
 };
 
-export const isConvertMultiToSelect2Enabled = (): boolean => {
-  if (getActivePinia()) {
-    return useConfigStore()?.settings?.convertMultiToSelect2;
+export interface ParsedSelectors {
+  valid: string[];
+  invalid: { line: number; selector: string }[];
+}
+
+let selectorTester: DocumentFragment | null = null;
+
+export const parseSelectors = (raw: string): ParsedSelectors => {
+  const valid: string[] = [];
+  const invalid: { line: number; selector: string }[] = [];
+  if (!selectorTester) {
+    selectorTester = document.createDocumentFragment();
   }
-  try {
-    const vars = getVariables({ type: 'script', script_id: getScriptId() });
-    return Config.parse(vars).convertMultiToSelect2;
-  } catch {
-    return true;
+  const lines = raw.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const selector = lines[i].trim();
+    if (!selector) continue;
+    try {
+      selectorTester.querySelector(selector);
+      valid.push(selector);
+    } catch {
+      invalid.push({ line: i + 1, selector });
+    }
   }
+  return { valid, invalid };
 };
 
-export const injectGlobalStyles = () => {
+let cachedRaw = '';
+let cachedValid: string[] = [];
+
+const getValidSelectors = (raw: string): string[] => {
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    cachedValid = parseSelectors(raw).valid;
+  }
+  return cachedValid;
+};
+
+export const isSelectAllowed = (el: HTMLElement): boolean => {
+  const cfg = getCurrentConfig();
+  const raw = cfg.filterMode === 'whitelist' ? cfg.whitelist : cfg.blacklist;
+  const selectors = getValidSelectors(raw);
+  const matched = selectors.some(sel => el.closest(sel) !== null);
+  return cfg.filterMode === 'whitelist' ? matched : !matched;
+};
+
+export const isTakeOverSelect2Enabled = (): boolean => getCurrentConfig().overrideSelect2;
+
+export const isConvertMultiToSelect2Enabled = (): boolean => getCurrentConfig().convertMultiToSelect2;
+
+export const injectGlobalStyles = (style?: string) => {
   $(`#${STYLE_ID}`).remove();
-  let styleContent: string;
-
-  if (getActivePinia()) {
-    styleContent = useConfigStore()?.settings?.style ?? DEFAULT_STYLE;
-  } else {
-    styleContent = Config.parse(getVariables({ type: 'script', script_id: getScriptId() })).style ?? DEFAULT_STYLE;
-  }
+  const styleContent = style ?? getCurrentConfig().style ?? DEFAULT_STYLE;
   $(`<style id="${STYLE_ID}">${styleContent}</style>`).appendTo('head');
 };

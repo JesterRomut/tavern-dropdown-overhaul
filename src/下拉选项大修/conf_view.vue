@@ -5,12 +5,27 @@ import {
   DEFAULT_STYLE,
   DEFAULT_THEME_NAME,
   normalizeStyle,
+  parseSelectors,
   SEARCH_THRESHOLD,
+  SettingsImportSchema,
   ThemeImportSchema,
   useConfigStore,
 } from './conf';
 
 const { settings } = storeToRefs(useConfigStore());
+
+const activeSelectorText = computed({
+  get: () => (settings.value.filterMode === 'whitelist' ? settings.value.whitelist : settings.value.blacklist),
+  set: val => {
+    if (settings.value.filterMode === 'whitelist') {
+      settings.value.whitelist = val;
+    } else {
+      settings.value.blacklist = val;
+    }
+  },
+});
+
+const invalidSelectors = computed(() => parseSelectors(activeSelectorText.value).invalid);
 
 const isDefaultTheme = computed(() => settings.value.theme.current === DEFAULT_THEME_NAME);
 
@@ -123,32 +138,91 @@ const deleteCurrentTheme = async () => {
   toastr.success(`已删除主题 "${themeName}"，恢复为默认主题！`);
 };
 
-const exportCurrentTheme = () => {
-  const currentName = settings.value.theme.current;
-  const currentStyle = isDefaultTheme.value ? DEFAULT_STYLE : settings.value.style;
-  const data = {
-    name: currentName,
-    style: currentStyle,
-  };
-
+const downloadJson = (filename: string, data: unknown) => {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `下拉选项主题-${currentName}.json`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+};
+
+const readJsonFile = async (file: File): Promise<unknown> => {
+  const text = await file.text();
+  return JSON.parse(text);
+};
+
+const exportCurrentTheme = () => {
+  const currentName = settings.value.theme.current;
+  const currentStyle = isDefaultTheme.value ? DEFAULT_STYLE : settings.value.style;
+  downloadJson(`下拉选项主题-${currentName}.json`, {
+    name: currentName,
+    style: currentStyle,
+  });
   toastr.success(`已导出主题 "${currentName}"！`);
 };
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const settingsFileInputRef = ref<HTMLInputElement | null>(null);
 
-const triggerImport = () => {
-  if (fileInputRef.value) {
-    fileInputRef.value.value = '';
-    fileInputRef.value.click();
+const triggerFileInput = (inputRef: { value: HTMLInputElement | null }) => {
+  if (inputRef.value) {
+    inputRef.value.value = '';
+    inputRef.value.click();
+  }
+};
+
+const triggerImport = () => triggerFileInput(fileInputRef);
+const triggerSettingsImport = () => triggerFileInput(settingsFileInputRef);
+
+const exportSettings = () => {
+  const { overrideSelect2, convertMultiToSelect2, filterMode, blacklist, whitelist } = settings.value;
+  downloadJson('下拉选项大修-自定义配置.json', {
+    overrideSelect2,
+    convertMultiToSelect2,
+    filterMode,
+    blacklist,
+    whitelist,
+  });
+  toastr.success('已导出配置！');
+};
+
+const handleSettingsImport = async (e: Event) => {
+  const target = e.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+
+  try {
+    let json: unknown;
+    try {
+      json = await readJsonFile(file);
+    } catch {
+      toastr.error('无法解析 JSON 文件，请检查文件格式！');
+      return;
+    }
+
+    const parsed = SettingsImportSchema.safeParse(json);
+    if (!parsed.success) {
+      const errMsg = parsed.error.issues.map(i => i.message).join('; ');
+      toastr.error(`配置格式校验失败: ${errMsg}`);
+      return;
+    }
+
+    const data = parsed.data;
+    if (data.overrideSelect2 !== undefined) settings.value.overrideSelect2 = data.overrideSelect2;
+    if (data.convertMultiToSelect2 !== undefined) settings.value.convertMultiToSelect2 = data.convertMultiToSelect2;
+    if (data.filterMode !== undefined) settings.value.filterMode = data.filterMode;
+    if (data.blacklist !== undefined) settings.value.blacklist = data.blacklist;
+    if (data.whitelist !== undefined) settings.value.whitelist = data.whitelist;
+    toastr.success('配置导入成功！');
+  } catch (err) {
+    console.error(err);
+    toastr.error('导入配置时发生错误，请查看控制台！');
+  } finally {
+    target.value = '';
   }
 };
 
@@ -159,10 +233,9 @@ const handleFileImport = async (e: Event) => {
   const file = files[0];
 
   try {
-    const text = await file.text();
-    let json: any;
+    let json: unknown;
     try {
-      json = JSON.parse(text);
+      json = await readJsonFile(file);
     } catch {
       toastr.error('无法解析 JSON 文件，请检查文件格式！');
       return;
@@ -416,8 +489,23 @@ onBeforeUnmount(destroySelect2);
           </div>
 
           <hr class="sysHR" />
-          <div class="flex-container">
+          <div class="flex-container k3rn-section-header">
             <h3>选项</h3>
+            <div class="k3rn-section-actions">
+              <div class="menu_button fa-solid fa-file-export" title="导出设置为JSON" @click="exportSettings"></div>
+              <div
+                class="menu_button fa-solid fa-file-import"
+                title="导入设置JSON"
+                @click="triggerSettingsImport"
+              ></div>
+              <input
+                ref="settingsFileInputRef"
+                type="file"
+                accept=".json"
+                style="display: none"
+                @change="handleSettingsImport"
+              />
+            </div>
           </div>
           <div class="flex-container">
             <label class="checkbox_label" type="checkbox" title="接管如PC端世界书选择&多选框、附加世界书绑定框。">
@@ -436,6 +524,37 @@ onBeforeUnmount(destroySelect2);
                 <small>自动将原生多选框转换为Select2：如移动端世界书多选框。</small>
               </div>
             </label>
+          </div>
+          <div class="flex-container">
+            <h3>匹配项</h3>
+          </div>
+          <div class="flex-container k3rn-filter-mode">
+            <select v-model="settings.filterMode" title="选择接管名单模式">
+              <option value="blacklist">黑名单 - 排除以下匹配项</option>
+              <option value="whitelist">白名单 - 仅接管以下匹配项</option>
+            </select>
+          </div>
+          <div class="flex-container">
+            <small>每行一条CSS选择器</small>
+          </div>
+          <div class="flex-container">
+            <textarea
+              v-model="activeSelectorText"
+              class="k3rn-selector-textarea"
+              rows="5"
+              placeholder="#my_select_id&#10;.custom-select&#10;#extensions_settings2 select"
+            ></textarea>
+          </div>
+          <div v-if="invalidSelectors.length" class="flex-container">
+            <div class="info-block warning k3rn-selector-errors">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <div>
+                <div>以下行 Selector 语法无效：</div>
+                <div v-for="item in invalidSelectors" :key="item.line">
+                  第 {{ item.line }} 行：<code>{{ item.selector }}</code>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -478,6 +597,28 @@ textarea.is-readonly {
   opacity: 0.8;
   background: rgba(0, 0, 0, 0.15);
   cursor: not-allowed;
+}
+
+.k3rn-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.k3rn-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.k3rn-selector-textarea {
+  font-family: 'Consolas', Courier, monospace;
+  resize: vertical;
+}
+
+.k3rn-selector-errors {
+  align-items: flex-start;
+  word-break: break-all;
 }
 
 .k3rn-color-grid {
