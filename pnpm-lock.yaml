@@ -19,7 +19,11 @@ importers:
         version: 14.4.0(vue@3.5.48(typescript@6.0.3))
       '@vueuse/integrations':
         specifier: ^14.4.0
+<<<<<<< HEAD
         version: 14.4.0(axios@1.18.1)(focus-trap@8.2.2)(vue@3.5.48(typescript@6.0.3))
+=======
+        version: 14.4.0(axios@1.18.1)(focus-trap@7.6.5)(vue@3.5.48(typescript@6.0.3))
+>>>>>>> ff8b18154b005eb6d0376a11ef6c9c1cbcc6440b
       '@vueuse/shared':
         specifier: ^14.4.0
         version: 14.4.0(vue@3.5.48(typescript@6.0.3))
@@ -76,7 +80,11 @@ importers:
         version: 3.5.48(typescript@6.0.3)
       vue-final-modal:
         specifier: ^4.5.6
+<<<<<<< HEAD
         version: 4.5.6(@vueuse/core@14.4.0(vue@3.5.48(typescript@6.0.3)))(@vueuse/integrations@14.4.0(axios@1.18.1)(focus-trap@8.2.2)(vue@3.5.48(typescript@6.0.3)))(focus-trap@8.2.2)(vue@3.5.48(typescript@6.0.3))
+=======
+        version: 4.5.6(@vueuse/core@14.4.0(vue@3.5.48(typescript@6.0.3)))(@vueuse/integrations@14.4.0(axios@1.18.1)(focus-trap@7.6.5)(vue@3.5.48(typescript@6.0.3)))(focus-trap@7.6.5)(vue@3.5.48(typescript@6.0.3))
+>>>>>>> ff8b18154b005eb6d0376a11ef6c9c1cbcc6440b
       vue-router:
         specifier: ^5.7.6
         version: 5.7.6(@vue/compiler-sfc@3.5.48)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))(webpack@5.114.1)
@@ -5039,7 +5047,11 @@ snapshots:
       '@vueuse/shared': 14.4.0(vue@3.5.48(typescript@6.0.3))
       vue: 3.5.48(typescript@6.0.3)
 
+<<<<<<< HEAD
   '@vueuse/integrations@14.4.0(axios@1.18.1)(focus-trap@8.2.2)(vue@3.5.48(typescript@6.0.3))':
+=======
+  '@vueuse/integrations@14.4.0(axios@1.18.1)(focus-trap@7.6.5)(vue@3.5.48(typescript@6.0.3))':
+>>>>>>> ff8b18154b005eb6d0376a11ef6c9c1cbcc6440b
     dependencies:
       '@vueuse/core': 14.4.0(vue@3.5.48(typescript@6.0.3))
       '@vueuse/shared': 14.4.0(vue@3.5.48(typescript@6.0.3))
@@ -8336,11 +8348,19 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+<<<<<<< HEAD
   vue-final-modal@4.5.6(@vueuse/core@14.4.0(vue@3.5.48(typescript@6.0.3)))(@vueuse/integrations@14.4.0(axios@1.18.1)(focus-trap@8.2.2)(vue@3.5.48(typescript@6.0.3)))(focus-trap@8.2.2)(vue@3.5.48(typescript@6.0.3)):
     dependencies:
       '@vueuse/core': 14.4.0(vue@3.5.48(typescript@6.0.3))
       '@vueuse/integrations': 14.4.0(axios@1.18.1)(focus-trap@8.2.2)(vue@3.5.48(typescript@6.0.3))
       focus-trap: 8.2.2
+=======
+  vue-final-modal@4.5.6(@vueuse/core@14.4.0(vue@3.5.48(typescript@6.0.3)))(@vueuse/integrations@14.4.0(axios@1.18.1)(focus-trap@7.6.5)(vue@3.5.48(typescript@6.0.3)))(focus-trap@7.6.5)(vue@3.5.48(typescript@6.0.3)):
+    dependencies:
+      '@vueuse/core': 14.4.0(vue@3.5.48(typescript@6.0.3))
+      '@vueuse/integrations': 14.4.0(axios@1.18.1)(focus-trap@7.6.5)(vue@3.5.48(typescript@6.0.3))
+      focus-trap: 7.6.5
+>>>>>>> ff8b18154b005eb6d0376a11ef6c9c1cbcc6440b
       vue: 3.5.48(typescript@6.0.3)
 
   vue-loader@17.4.2(@vue/compiler-sfc@3.5.48)(vue@3.5.48(typescript@6.0.3))(webpack@5.114.1):
